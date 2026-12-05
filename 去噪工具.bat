@@ -25,11 +25,8 @@ call :find
 if not defined PYEXE goto failed
 
 :launch
-rem pythonw keeps the app running without a console window; setup_env.py --launch shows a message box
-rem with the error if the app fails to start
-for %%P in ("%PYEXE%") do set "PYW=%%~dpPpythonw.exe"
-if not exist "%PYW%" set "PYW=%PYEXE%"
-start "" "%PYW%" "%~dp0setup_env.py" --launch
+rem Keep the console window open for logs and easy shutdown (Ctrl+C)
+"%PYEXE%" "%~dp0denoise_app.py"
 if errorlevel 1 goto failed
 exit /b 0
 
