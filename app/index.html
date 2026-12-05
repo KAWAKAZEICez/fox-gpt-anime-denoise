@@ -346,7 +346,7 @@
     <div class="brand"><b>Anime Denoise</b><span title="去除 GPT 风味噪点（包括但不限于鱼鳞状纹理、碎片化细节、碎片化阴影）">去除 GPT 风味噪点（包括但不限于鱼鳞状纹理、碎片化细节、碎片化阴影）</span></div>
     <div class="top-actions">
       <span class="chip-dev" id="devChip" title="图片只在这台电脑上处理" hidden><i></i><span id="devName">本机处理</span></span>
-      <button class="tbtn" id="openOut" title="打开输出文件夹"><svg class="i"><use href="#i-folder"/></svg><span>输出文件夹</span></button>
+      <button class="tbtn" id="openOut" title="输出目录管理"><svg class="i"><use href="#i-folder"/></svg><span>输出管理</span></button>
       <button class="tbtn" id="themeBtn" title="切换外观"><svg class="i"><use id="themeIcon" href="#i-auto"/></svg><span id="themeLabel">跟随系统</span></button>
       <button class="tbtn" id="helpBtn" title="说明与快捷键（?）"><svg class="i"><use href="#i-help"/></svg><span>说明</span></button>
       <button class="tbtn" id="quitBtn" title="结束工具"><svg class="i"><use href="#i-power"/></svg><span>结束</span></button>
@@ -566,6 +566,27 @@
   </div>
 </dialog>
 
+<dialog id="outputDlg">
+  <div class="dlg" style="width:480px">
+    <h3>输出目录管理</h3>
+    <div style="display:flex;flex-direction:column;gap:16px;margin:16px 0">
+      <div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:6px">输出目录</div>
+        <div style="font-size:14px;font-family:var(--mono);background:var(--bg-pale);padding:8px 12px;border-radius:6px;word-break:break-all" id="outputPath">outputs/</div>
+      </div>
+      <div style="font-size:13px;color:var(--muted)">
+        • 最终结果保存为 <code style="background:var(--bg-pale);padding:2px 6px;border-radius:3px">原文件名_denoise.png</code><br>
+        • 有编辑时，纯去噪结果自动保存到 <code style="background:var(--bg-pale);padding:2px 6px;border-radius:3px">unedited/</code> 子目录
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn wide" id="openMainOut" style="flex:1"><svg class="i"><use href="#i-folder"/></svg>打开主输出目录</button>
+        <button class="btn wide" id="openUneditedOut" style="flex:1"><svg class="i"><use href="#i-folder"/></svg>打开未编辑版本</button>
+      </div>
+    </div>
+    <div class="dlg-foot"><button class="btn primary" id="outputClose">关闭</button></div>
+  </div>
+</dialog>
+
 <script>
 "use strict";
 const TOKEN = "__TOKEN__";
@@ -650,6 +671,12 @@ $("#quitYes").onclick = async () => {
   try { await api("/api/quit", { method: "POST" }); } catch {}
   const d = document.createElement("div"); d.className = "ended"; d.textContent = "去噪工具已结束，可以关闭这个页面了。"; document.body.appendChild(d);
 };
+
+// 输出管理对话框
+$("#outputClose").onclick = () => $("#outputDlg").close();
+$("#openMainOut").onclick = () => reveal("");
+$("#openUneditedOut").onclick = () => reveal("unedited");
+
 for (const d of $$("dialog")) d.addEventListener("click", e => { if (e.target === d) d.close(); });
 
 /* ---------------- theme ---------------- */
@@ -954,11 +981,12 @@ function scheduleMaskOverlay() {
 
 /* ---------------- saving & downloading ---------------- */
 function outName(it) {
-  const p = it.result.params;
-  let tag = same(p, PRESETS.recommended) ? "" : `_s${p.down}_l0-${fmtL0(p.l0)}`;
-  if (it.hasMask) tag += "_protected";
-  if (it.hasPaint) tag += "_touchup";
-  return `${it.stem}_denoise${tag}.png`;
+  // 简化命名：统一使用 原文件名_denoise.png
+  return `${it.stem}_denoise.png`;
+}
+function outNameRaw(it) {
+  // 未编辑版本的命名：原文件名_denoise_raw.png
+  return `${it.stem}_denoise_raw.png`;
 }
 function finalBlob(it) {
   if (!it.hasMask && !it.hasPaint) return Promise.resolve(it.result.blob);
@@ -977,6 +1005,16 @@ function scheduleSave(it, delay = 700) {
 async function saveItem(it) {
   if (!it.result) return;
   try {
+    const hasEdits = it.hasMask || it.hasPaint;
+    
+    // 如果有编辑，先保存纯去噪结果到 unedited/ 子目录
+    if (hasEdits) {
+      const rawName = `unedited/${outNameRaw(it)}`;
+      const rawBlob = it.result.blob;  // 纯去噪结果
+      await api(`/api/save?name=${encodeURIComponent(rawName)}`, { method: "POST", body: rawBlob });
+    }
+    
+    // 保存最终结果到主目录
     const name = outName(it);
     const blob = await finalBlob(it);
     const j = await (await api(`/api/save?name=${encodeURIComponent(name)}`, { method: "POST", body: blob })).json();
@@ -995,7 +1033,10 @@ async function download() {
 $("#dlBtn").onclick = download;
 $("#startBtn").onclick = () => { if (S.cur) enqueue(S.cur, true); };
 const reveal = name => api("/api/reveal" + (name ? `?name=${encodeURIComponent(name)}` : ""), { method: "POST" }).catch(e => toast(e.message, "err"));
-$("#openOut").onclick = () => reveal("");
+$("#openOut").onclick = () => {
+  $("#outputPath").textContent = S.info?.output || "outputs/";
+  $("#outputDlg").showModal();
+};
 $("#revealBtn").onclick = () => reveal(S.cur?.saved || "");
 
 /* ---------------- panel ---------------- */

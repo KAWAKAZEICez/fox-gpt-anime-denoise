@@ -327,16 +327,26 @@ class Handler(BaseHTTPRequestHandler):
                     if im.format != "PNG":
                         raise ValueError("只能保存 PNG")
                 name = safe_name(q.get("name", ["image.png"])[0])
-                OUTPUT.mkdir(parents=True, exist_ok=True)
-                tmp = OUTPUT / (name + ".tmp")
+                # 支持子目录：name 可能包含 / (例如 "unedited/xxx.png")
+                save_path = OUTPUT / name
+                save_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = save_path.parent / (save_path.name + ".tmp")
                 tmp.write_bytes(data)
-                tmp.replace(OUTPUT / name)
-                print(f"[保存] {name} ({len(data) / 1024 / 1024:.1f} MB) -> {OUTPUT / name}", flush=True)
+                tmp.replace(save_path)
+                print(f"[保存] {name} ({len(data) / 1024 / 1024:.1f} MB) -> {save_path}", flush=True)
                 return self._json({"file": name, "dir": str(OUTPUT)})
             if u.path == "/api/reveal":
                 OUTPUT.mkdir(parents=True, exist_ok=True)
                 name = q.get("name", [""])[0]
-                reveal(OUTPUT / safe_name(name) if name else OUTPUT)
+                if name:
+                    # 允许子目录（如 unedited），但防止路径穿越
+                    target = (OUTPUT / name).resolve()
+                    if not str(target).startswith(str(OUTPUT.resolve())):
+                        return self._json({"error": "路径不合法"}, 400)
+                    target.mkdir(parents=True, exist_ok=True)
+                    reveal(target)
+                else:
+                    reveal(OUTPUT)
                 return self._json({"ok": True})
             if u.path == "/api/quit":
                 self._json({"ok": True})
