@@ -572,7 +572,7 @@
     <div style="display:flex;flex-direction:column;gap:16px;margin:16px 0">
       <div>
         <div style="font-size:13px;color:var(--muted);margin-bottom:6px">输出目录</div>
-        <div style="font-size:14px;font-family:var(--mono);background:var(--bg-pale);padding:8px 12px;border-radius:6px;word-break:break-all" id="outputPath">outputs/</div>
+        <div style="font-size:14px;font-family:var(--mono);background:var(--bg-pale);padding:8px 12px;border-radius:6px;word-break:break-all" id="outputPath">denoise_outputs/</div>
       </div>
       <div style="font-size:13px;color:var(--muted)">
         • 最终结果保存为 <code style="background:var(--bg-pale);padding:2px 6px;border-radius:3px">原文件名_denoise.png</code><br>
@@ -1034,7 +1034,7 @@ $("#dlBtn").onclick = download;
 $("#startBtn").onclick = () => { if (S.cur) enqueue(S.cur, true); };
 const reveal = name => api("/api/reveal" + (name ? `?name=${encodeURIComponent(name)}` : ""), { method: "POST" }).catch(e => toast(e.message, "err"));
 $("#openOut").onclick = () => {
-  $("#outputPath").textContent = S.info?.output || "outputs/";
+  $("#outputPath").textContent = S.info?.output || "denoise_outputs/";
   $("#outputDlg").showModal();
 };
 $("#revealBtn").onclick = () => reveal(S.cur?.saved || "");

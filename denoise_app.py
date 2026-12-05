@@ -63,7 +63,7 @@ import denoise as dn  # noqa: E402
 
 PAGE = HERE / "app" / "index.html"
 ICON = HERE / "app" / "icon.ico"
-OUTPUT = Path(os.environ.get("ANIME_DENOISE_OUTPUT", HERE / "outputs"))
+OUTPUT = Path(os.environ.get("ANIME_DENOISE_OUTPUT", HERE / "denoise_outputs"))
 MODELS_DIR = dn.MODELS_DIR
 DEVICE = dn.default_device()
 DEVICE_NAME = (dn.torch.cuda.get_device_name(0) if DEVICE == "cuda"
