@@ -393,6 +393,14 @@
       </section>
 
       <section class="sec">
+        <div class="sec-head"><h2><svg class="i"><use href="#i-power"/></svg>处理设置</h2></div>
+        <label style="display: flex; align-items: center; gap: 8px; padding: 10px 0; cursor: pointer;">
+          <input type="checkbox" id="autoProcess" style="width: 16px; height: 16px; cursor: pointer;" checked>
+          <span>上传后自动处理</span>
+        </label>
+      </section>
+
+      <section class="sec">
         <div class="sec-head"><h2><svg class="i"><use href="#i-shield"/></svg>局部保护</h2><span class="pill" id="protectPill">未使用</span></div>
         <button class="btn wide" id="brushBtn"><svg class="i"><use href="#i-brush"/></svg><span id="brushBtnText">保护笔刷</span><kbd id="brushKbd">B</kbd></button>
         <div class="row2">
@@ -720,8 +728,10 @@ async function addFiles(list, pasted) {
       mask, hasMask: false, undo: [], redo: [], saved: "", saveTimer: 0 };
     S.items.push(it);
     first = first || it;
-    // 不自动加入队列，改为手动点击按钮才开始处理
-    // enqueue(it);
+    // 根据开关决定是否自动加入队列
+    if ($("#autoProcess").checked) {
+      enqueue(it);
+    }
   }
   renderStrip();
   if (first) select(first);
@@ -913,18 +923,24 @@ function showMaskOverlay() {
   const it = S.cur;
   if (!it || !it.hasMask) return;
   
-  // 只显示硬边 mask，不经过羽化计算，极速流畅
+  // 直接显示硬边 mask（不经过羽化计算）
   fit2(cvM, it.w, it.h);
   const mc = g2(cvM);
   mc.clearRect(0, 0, it.w, it.h);
-  mc.globalAlpha = 0.6;
-  mc.globalCompositeOperation = "source-over";
-  mc.drawImage(it.mask, 0, 0);  // 直接显示原始 mask（黑色）
+  
+  // 把原始 mask 画上去（mask 是灰度图，白色/灰色=保护区域）
+  mc.filter = "url(#sqrtA)";  // 保持弱笔画可读
+  mc.drawImage(it.mask, 0, 0);
+  mc.filter = "none";
+  
+  // 染色成遮罩颜色
   mc.globalCompositeOperation = "source-in";
-  mc.fillStyle = `rgb(${maskRGB()})`;
+  mc.fillStyle = `rgba(${maskRGB()}, 0.6)`;
   mc.fillRect(0, 0, it.w, it.h);
   mc.globalCompositeOperation = "source-over";
-  mc.globalAlpha = 1;
+  
+  // 确保遮罩层显示
+  $("#Lm").classList.add("show");
 }
 
 // 节流版本：最多 60fps 更新
