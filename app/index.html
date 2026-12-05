@@ -923,24 +923,21 @@ function showMaskOverlay() {
   const it = S.cur;
   if (!it || !it.hasMask) return;
   
-  // 直接显示硬边 mask（不经过羽化计算）
+  // 直接用原始 mask 显示（硬边，不羽化）
   fit2(cvM, it.w, it.h);
   const mc = g2(cvM);
   mc.clearRect(0, 0, it.w, it.h);
   
-  // 把原始 mask 画上去（mask 是灰度图，白色/灰色=保护区域）
-  mc.filter = "url(#sqrtA)";  // 保持弱笔画可读
+  // 用 g2a 滤镜把灰度转成 alpha（和 featherOf 的最后一步一样）
+  mc.filter = "url(#g2a)";
   mc.drawImage(it.mask, 0, 0);
   mc.filter = "none";
   
-  // 染色成遮罩颜色
+  // 只在已有的 alpha 像素上填充颜色
   mc.globalCompositeOperation = "source-in";
   mc.fillStyle = `rgba(${maskRGB()}, 0.6)`;
   mc.fillRect(0, 0, it.w, it.h);
   mc.globalCompositeOperation = "source-over";
-  
-  // 确保遮罩层显示
-  $("#Lm").classList.add("show");
 }
 
 // 节流版本：最多 60fps 更新
@@ -1198,8 +1195,8 @@ function render() {
   const flipHint = hasOut && m !== "cmp" && !S.peekOrig ? " · X 切换" : "";
   $("#tagL").textContent = leftDen ? "未保护结果" : "原图" + (hasOut ? flipHint : waiting);
   $("#tagR").textContent = (it.hasMask ? "结果 · 含保护" : "结果") + flipHint;
-  const showAll = S.peekMask || S.flashAll || (S.brushMode && S.eyeMode === "always") || (S.painting && strokeTool === "erase");
-  const showStroke = !showAll && (S.painting || S.flash) && (strokeTool === "brush" || strokeTool === "erase");
+  const showAll = S.peekMask || S.flashAll || (S.brushMode && S.eyeMode === "always") || (S.brushMode && strokeTool === "erase");
+  const showStroke = !showAll && (S.painting || S.flash) && strokeTool === "brush";
   const tintWant = showAll ? "all" : showStroke ? "stroke" : null;
   if (tintWant && (S.overlayWhich !== tintWant || S.overlayFor !== it)) drawOverlay(it, tintWant);
   const showMask = !S.peekOrig && ((showAll && it.hasMask) || showStroke);
