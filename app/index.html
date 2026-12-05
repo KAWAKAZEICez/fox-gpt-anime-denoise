@@ -1328,7 +1328,7 @@ function strokeTo(pt) {
   c.globalCompositeOperation = "source-over";
   lastPt = pt;
   if (strokeTool === "brush") it.hasMask = true;
-  scheduleComposite();
+  // scheduleComposite();  // 注释掉实时混合，改为鼠标抬起时才混合（endStroke 里调用）
 }
 function endStroke() {
   if (!S.painting) return;
