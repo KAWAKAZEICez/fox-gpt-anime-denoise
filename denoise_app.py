@@ -150,7 +150,7 @@ def normalize(data):
     """The source as the server sees it, as PNG: the page shows and blends exactly these pixels."""
     rgb, alpha, icc = decode(data)
     buf = io.BytesIO()
-    dn.save_png(rgb, buf, alpha, icc, compress_level=1)
+    dn.save_png(rgb, buf, alpha, icc, compress_level=9)
     return buf.getvalue(), rgb.size, alpha is not None
 
 
@@ -187,7 +187,7 @@ def process(data, down, lam, job=""):
             stage("整理结果")
             elapsed = time.time() - t0
             buf = io.BytesIO()
-            dn.save_png(out, buf, alpha, icc, compress_level=1)  # local transfer only: fast encode matters more than size
+            dn.save_png(out, buf, alpha, icc, compress_level=9)  # higher compression for better network transfer
         finally:
             progress.update(busy=False, stage="", job="")
             cancelled.discard(job)
@@ -258,7 +258,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _allowed(self):
         origin = self.headers.get("Origin")
-        good_origin = origin is None or re.fullmatch(r"http://(127\.0\.0\.1|localhost):%d" % self.server.server_port, origin)
+        # 允许本地访问 (127.0.0.1/localhost) 和局域网访问 (任何 IP + 正确端口)
+        good_origin = origin is None or re.fullmatch(r"http://[^:/]+:%d" % self.server.server_port, origin)
         return bool(good_origin) and secrets.compare_digest(self.headers.get("X-Token", ""), TOKEN)
 
     def _discard(self):
@@ -357,15 +358,16 @@ class Server(ThreadingHTTPServer):
 
 def main():
     try:
-        srv = Server(("127.0.0.1", PORT), Handler)
+        srv = Server(("0.0.0.0", PORT), Handler)
     except OSError:  # started at the same moment as another copy, or the port is taken by something else
         if _running_info():
             if "--no-browser" not in sys.argv:
                 webbrowser.open(f"http://127.0.0.1:{PORT}/")
             return
-        srv = Server(("127.0.0.1", 0), Handler)
+        srv = Server(("0.0.0.0", 0), Handler)
     url = f"http://127.0.0.1:{srv.server_port}/"
     print(f"Anime Denoise running at {url}  ({DEVICE_NAME}, outputs -> {OUTPUT})", flush=True)
+    print(f"局域网访问：在同一网络下，用 http://<你的笔记本IP>:{srv.server_port}/ 访问", flush=True)
     if "--no-browser" not in sys.argv:
         webbrowser.open(url)
     srv.serve_forever()
