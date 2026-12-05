@@ -413,6 +413,7 @@
     </div>
     <footer class="panel-foot">
       <div class="foot-row">
+        <button class="btn success" id="startBtn" disabled><svg class="i"><use href="#i-spark"/></svg>开始处理</button>
         <button class="btn primary" id="dlBtn" disabled><svg class="i"><use href="#i-down"/></svg>下载 PNG</button>
         <button class="btn icon" id="revealBtn" title="在文件夹中显示" disabled><svg class="i"><use href="#i-folder"/></svg></button>
       </div>
@@ -715,11 +716,12 @@ async function addFiles(list, pasted) {
     const mask = mk(); mask.width = w; mask.height = h;
     { const mc = mask.getContext("2d", { willReadFrequently: true }); mc.fillStyle = "#000"; mc.fillRect(0, 0, w, h); }
     const it = { id, file: blob, hasAlpha, name, stem: name.replace(/\.[^.]+$/, ""), w, h, srcURL: url, srcImg: img, thumb: makeThumb(img),
-      params: { ...S.params }, feather: S.feather, result: null, status: "queued", err: "",
+      params: { ...S.params }, feather: S.feather, result: null, status: "pending", err: "",
       mask, hasMask: false, undo: [], redo: [], saved: "", saveTimer: 0 };
     S.items.push(it);
     first = first || it;
-    enqueue(it);
+    // 不自动加入队列，改为手动点击按钮才开始处理
+    // enqueue(it);
   }
   renderStrip();
   if (first) select(first);
@@ -906,36 +908,24 @@ function composite() {
 let rafPending = false;
 function scheduleComposite() { if (!rafPending) { rafPending = true; requestAnimationFrame(() => { rafPending = false; composite(); }); } }
 
-// 轻量 mask 预览：绘制时显示原始 mask（不羽化），避免卡顿
-function showRawMaskPreview() {
+// 前端实时显示羽化遮罩：流畅显示用户编辑结果，不调用后端混合计算
+function showMaskOverlay() {
   const it = S.cur;
-  if (!it || !S.painting) return;
+  if (!it || !it.hasMask) return;
   
-  fit2(cvM, it.w, it.h);
-  const mc = g2(cvM);
-  mc.clearRect(0, 0, it.w, it.h);
-  
-  // 直接显示 mask canvas，转成半透明颜色（不经过羽化）
-  mc.globalAlpha = 0.6;
-  mc.globalCompositeOperation = "source-over";
-  mc.drawImage(it.mask, 0, 0);
-  mc.globalCompositeOperation = "source-in";
-  mc.fillStyle = `rgb(${maskRGB()})`;
-  mc.fillRect(0, 0, it.w, it.h);
-  mc.globalCompositeOperation = "source-over";
-  mc.globalAlpha = 1;
-  
-  $("#Lm").classList.add("show");
+  // 只更新遮罩显示层，不做混合计算（混合计算只在鼠标抬起时由后端做）
+  buildFeather(it);
+  drawOverlay(it, "all");
 }
 
 // 节流版本：最多 60fps 更新
-let maskPreviewPending = false;
-function scheduleMaskPreview() {
-  if (!maskPreviewPending) {
-    maskPreviewPending = true;
+let maskOverlayPending = false;
+function scheduleMaskOverlay() {
+  if (!maskOverlayPending) {
+    maskOverlayPending = true;
     requestAnimationFrame(() => {
-      maskPreviewPending = false;
-      showRawMaskPreview();
+      maskOverlayPending = false;
+      showMaskOverlay();
     });
   }
 }
@@ -981,6 +971,7 @@ async function download() {
   setTimeout(() => URL.revokeObjectURL(u), 5000);
 }
 $("#dlBtn").onclick = download;
+$("#startBtn").onclick = () => { if (S.cur) enqueue(S.cur, true); };
 const reveal = name => api("/api/reveal" + (name ? `?name=${encodeURIComponent(name)}` : ""), { method: "POST" }).catch(e => toast(e.message, "err"));
 $("#openOut").onclick = () => reveal("");
 $("#revealBtn").onclick = () => reveal(S.cur?.saved || "");
@@ -1042,6 +1033,7 @@ function syncPanel() {
   syncStatus();
   syncParams();
   const ready = !!(it && it.result);
+  $("#startBtn").disabled = !(it && (it.status === "pending" || it.status === "done" || it.status === "error"));
   $("#dlBtn").disabled = !ready;
   $("#revealBtn").disabled = !(it && it.saved);
   $("#brushBtn").disabled = !it;
@@ -1362,8 +1354,8 @@ function strokeTo(pt) {
   c.globalCompositeOperation = "source-over";
   lastPt = pt;
   if (strokeTool === "brush") it.hasMask = true;
-  // 轻量预览：显示原始 mask（不羽化），避免卡顿
-  scheduleMaskPreview();
+  // 实时显示羽化遮罩（前端流畅），不调用后端混合计算
+  scheduleMaskOverlay();
 }
 function endStroke() {
   if (!S.painting) return;
