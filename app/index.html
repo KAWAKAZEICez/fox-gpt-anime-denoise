@@ -1197,30 +1197,27 @@ function render() {
   $("#tagR").textContent = (it.hasMask ? "结果 · 含保护" : "结果") + flipHint;
   
   // 显示遮罩的逻辑：
-  // - 按 M 键：显示羽化遮罩
-  // - 打开笔刷/橡皮擦：显示硬边遮罩（全部）
-  // - 正在绘制：显示硬边遮罩（实时）
+  // 1. 按 M 键：显示羽化遮罩（全部）
+  // 2. 打开笔刷/橡皮擦：显示硬边遮罩（全部）
+  // 3. 正在绘制：显示硬边遮罩（实时更新）
+  
   const inBrushOrEraser = S.brushMode && S.layer === "mask" && (S.tool === "brush" || S.tool === "erase");
-  const showAll = S.peekMask || S.flashAll || (S.brushMode && S.eyeMode === "always") || inBrushOrEraser;
-  const showStroke = false;  // 不再显示"此次编辑范围"
-  const tintWant = showAll ? "all" : showStroke ? "stroke" : null;
   
   // 按 M 键时显示羽化遮罩
-  if (S.peekMask && tintWant && (S.overlayWhich !== tintWant || S.overlayFor !== it)) {
+  if (S.peekMask && it.hasMask) {
+    // 确保调用 buildFeather 和 drawOverlay
     buildFeather(it);
-    drawOverlay(it, tintWant);
+    drawOverlay(it, "all");
   }
-  
   // 在笔刷/橡皮擦模式显示硬边遮罩（除非按了 M 键）
-  const showHardMask = !S.peekOrig && !S.peekMask && it.hasMask && inBrushOrEraser;
-  
-  if (showHardMask) {
+  else if (!S.peekOrig && it.hasMask && inBrushOrEraser) {
     showMaskOverlay();
   }
   
   // 最终显示决策
-  const showMask = !S.peekOrig && ((showAll && it.hasMask) || showStroke || showHardMask);
+  const showMask = !S.peekOrig && it.hasMask && (S.peekMask || inBrushOrEraser);
   $("#Lm").classList.toggle("show", showMask);
+
   $("#baseSeg").hidden = !(hasOut && it.hasMask && m === "cmp");
   for (const b of $$("#baseSeg button")) b.classList.toggle("on", b.dataset.b === S.base);
   $("#viewHint").textContent = !hasOut ? "还没去噪完，先显示原图" : m === "cmp" ? `左：${leftDen ? "未保护结果" : "原图"}　右：${it.hasMask ? "结果（含保护）" : "结果"}` : m === "before" ? "原图" : "结果 · 就是下载的那张";
