@@ -42,8 +42,7 @@ if __name__ == "__main__":  # check before the slow torch import
     info = _running_info()
     if info and info.get("app") == "anime-denoise":
         if info.get("version") == VERSION or info.get("busy"):
-            if "--no-browser" not in sys.argv:
-                webbrowser.open(f"http://127.0.0.1:{PORT}/")
+            # 不自动打开浏览器（服务端不需要）
             sys.exit(0)
         try:  # outdated copy from before an update: replace it
             os.kill(int(info["pid"]), signal.SIGTERM)
@@ -299,9 +298,12 @@ class Handler(BaseHTTPRequestHandler):
                 down = min(max(float(q.get("down", ["0.6"])[0]), 0.1), 1.0)
                 lam = min(max(float(q.get("l0", [str(dn.L0)])[0]), 0.0), 0.05)
                 job = q.get("job", [""])[0][:64]
+                print(f"[处理] 开始 - job={job}, down={down:.2%}, l0={lam:.6f}", flush=True)
                 try:
                     png, elapsed, (w, h), cached, has_alpha = process(self._body(), down, lam, job)
+                    print(f"[处理] 完成 - job={job}, 耗时={elapsed:.1f}s, 大小={w}x{h}, 缓存={cached}, alpha={has_alpha}", flush=True)
                 except dn.Cancelled:
+                    print(f"[处理] 已取消 - job={job}", flush=True)
                     return self._json({"cancelled": True}, 409)
                 return self._send(200, png, "image/png", {
                     "X-Elapsed": f"{elapsed:.1f}", "X-Device": DEVICE_NAME, "X-Size": f"{w}x{h}",
@@ -329,6 +331,7 @@ class Handler(BaseHTTPRequestHandler):
                 tmp = OUTPUT / (name + ".tmp")
                 tmp.write_bytes(data)
                 tmp.replace(OUTPUT / name)
+                print(f"[保存] {name} ({len(data) / 1024 / 1024:.1f} MB) -> {OUTPUT / name}", flush=True)
                 return self._json({"file": name, "dir": str(OUTPUT)})
             if u.path == "/api/reveal":
                 OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -368,8 +371,7 @@ def main():
     url = f"http://127.0.0.1:{srv.server_port}/"
     print(f"Anime Denoise running at {url}  ({DEVICE_NAME}, outputs -> {OUTPUT})", flush=True)
     print(f"局域网访问：在同一网络下，用 http://<你的笔记本IP>:{srv.server_port}/ 访问", flush=True)
-    if "--no-browser" not in sys.argv:
-        webbrowser.open(url)
+    # 不自动打开浏览器（服务端不需要）
     srv.serve_forever()
 
 
