@@ -908,14 +908,23 @@ function composite() {
 let rafPending = false;
 function scheduleComposite() { if (!rafPending) { rafPending = true; requestAnimationFrame(() => { rafPending = false; composite(); }); } }
 
-// 前端实时显示羽化遮罩：流畅显示用户编辑结果，不调用后端混合计算
+// 前端实时显示硬边遮罩：极速，不羽化不混合
 function showMaskOverlay() {
   const it = S.cur;
   if (!it || !it.hasMask) return;
   
-  // 只更新遮罩显示层，不做混合计算（混合计算只在鼠标抬起时由后端做）
-  buildFeather(it);
-  drawOverlay(it, "all");
+  // 只显示硬边 mask，不经过羽化计算，极速流畅
+  fit2(cvM, it.w, it.h);
+  const mc = g2(cvM);
+  mc.clearRect(0, 0, it.w, it.h);
+  mc.globalAlpha = 0.6;
+  mc.globalCompositeOperation = "source-over";
+  mc.drawImage(it.mask, 0, 0);  // 直接显示原始 mask（黑色）
+  mc.globalCompositeOperation = "source-in";
+  mc.fillStyle = `rgb(${maskRGB()})`;
+  mc.fillRect(0, 0, it.w, it.h);
+  mc.globalCompositeOperation = "source-over";
+  mc.globalAlpha = 1;
 }
 
 // 节流版本：最多 60fps 更新
@@ -1174,7 +1183,7 @@ function render() {
   $("#tagL").textContent = leftDen ? "未保护结果" : "原图" + (hasOut ? flipHint : waiting);
   $("#tagR").textContent = (it.hasMask ? "结果 · 含保护" : "结果") + flipHint;
   const showAll = S.peekMask || S.flashAll || (S.brushMode && S.eyeMode === "always") || (S.painting && strokeTool === "erase");
-  const showStroke = !showAll && (S.painting || S.flash) && strokeTool === "brush";
+  const showStroke = !showAll && (S.painting || S.flash) && (strokeTool === "brush" || strokeTool === "erase");
   const tintWant = showAll ? "all" : showStroke ? "stroke" : null;
   if (tintWant && (S.overlayWhich !== tintWant || S.overlayFor !== it)) drawOverlay(it, tintWant);
   const showMask = !S.peekOrig && ((showAll && it.hasMask) || showStroke);
