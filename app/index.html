@@ -906,6 +906,40 @@ function composite() {
 let rafPending = false;
 function scheduleComposite() { if (!rafPending) { rafPending = true; requestAnimationFrame(() => { rafPending = false; composite(); }); } }
 
+// 轻量 mask 预览：绘制时显示原始 mask（不羽化），避免卡顿
+function showRawMaskPreview() {
+  const it = S.cur;
+  if (!it || !S.painting) return;
+  
+  fit2(cvM, it.w, it.h);
+  const mc = g2(cvM);
+  mc.clearRect(0, 0, it.w, it.h);
+  
+  // 直接显示 mask canvas，转成半透明颜色（不经过羽化）
+  mc.globalAlpha = 0.6;
+  mc.globalCompositeOperation = "source-over";
+  mc.drawImage(it.mask, 0, 0);
+  mc.globalCompositeOperation = "source-in";
+  mc.fillStyle = `rgb(${maskRGB()})`;
+  mc.fillRect(0, 0, it.w, it.h);
+  mc.globalCompositeOperation = "source-over";
+  mc.globalAlpha = 1;
+  
+  $("#Lm").classList.add("show");
+}
+
+// 节流版本：最多 60fps 更新
+let maskPreviewPending = false;
+function scheduleMaskPreview() {
+  if (!maskPreviewPending) {
+    maskPreviewPending = true;
+    requestAnimationFrame(() => {
+      maskPreviewPending = false;
+      showRawMaskPreview();
+    });
+  }
+}
+
 /* ---------------- saving & downloading ---------------- */
 function outName(it) {
   const p = it.result.params;
@@ -1328,7 +1362,8 @@ function strokeTo(pt) {
   c.globalCompositeOperation = "source-over";
   lastPt = pt;
   if (strokeTool === "brush") it.hasMask = true;
-  // scheduleComposite();  // 注释掉实时混合，改为鼠标抬起时才混合（endStroke 里调用）
+  // 轻量预览：显示原始 mask（不羽化），避免卡顿
+  scheduleMaskPreview();
 }
 function endStroke() {
   if (!S.painting) return;
