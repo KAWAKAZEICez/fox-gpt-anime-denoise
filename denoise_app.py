@@ -327,22 +327,26 @@ class Handler(BaseHTTPRequestHandler):
                     if im.format != "PNG":
                         raise ValueError("只能保存 PNG")
                 name = q.get("name", ["image.png"])[0]
+                print(f"[保存] 收到请求 - name={name}", flush=True)
+                
                 # 支持子目录：name 可能包含 / (例如 "unedited/xxx.png")
                 # 只对文件名部分调用 safe_name，保留路径部分
                 parts = name.rsplit('/', 1)  # 分离路径和文件名
                 if len(parts) == 2:
                     dir_part, file_part = parts
-                    file_part = safe_name(file_part).replace('.png', '')  # 去掉后缀
-                    name = f"{dir_part}/{file_part}.png"
+                    file_part_safe = safe_name(file_part)
+                    name = f"{dir_part}/{file_part_safe}"
+                    print(f"[保存] 子目录保存 - dir={dir_part}, file={file_part_safe}", flush=True)
                 else:
                     name = safe_name(name)
+                    print(f"[保存] 主目录保存 - name={name}", flush=True)
                 
                 save_path = OUTPUT / name
                 save_path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = save_path.parent / (save_path.name + ".tmp")
                 tmp.write_bytes(data)
                 tmp.replace(save_path)
-                print(f"[保存] {name} ({len(data) / 1024 / 1024:.1f} MB) -> {save_path}", flush=True)
+                print(f"[保存] 完成 - {len(data) / 1024 / 1024:.1f} MB -> {save_path}", flush=True)
                 return self._json({"file": name, "dir": str(OUTPUT)})
             if u.path == "/api/reveal":
                 OUTPUT.mkdir(parents=True, exist_ok=True)
