@@ -326,8 +326,17 @@ class Handler(BaseHTTPRequestHandler):
                 with Image.open(io.BytesIO(data)) as im:
                     if im.format != "PNG":
                         raise ValueError("只能保存 PNG")
-                name = safe_name(q.get("name", ["image.png"])[0])
+                name = q.get("name", ["image.png"])[0]
                 # 支持子目录：name 可能包含 / (例如 "unedited/xxx.png")
+                # 只对文件名部分调用 safe_name，保留路径部分
+                parts = name.rsplit('/', 1)  # 分离路径和文件名
+                if len(parts) == 2:
+                    dir_part, file_part = parts
+                    file_part = safe_name(file_part).replace('.png', '')  # 去掉后缀
+                    name = f"{dir_part}/{file_part}.png"
+                else:
+                    name = safe_name(name)
+                
                 save_path = OUTPUT / name
                 save_path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = save_path.parent / (save_path.name + ".tmp")
